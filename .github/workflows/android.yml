@@ -28,9 +28,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: pip install numpy netCDF4 && unzip -o nubes3d.zip goes_nubes.py && python goes_nubes.py
+      - run: pip install numpy netCDF4 eccodes && unzip -o nubes3d.zip goes_nubes.py modelo.py && python goes_nubes.py && python modelo.py
       - run: |
-          mkdir out && cp nubes.json out/ && cd out
-          git init -q -b data && git add nubes.json
+          mkdir out && cp nubes.json modelo.json out/ && cd out
+          git init -q -b data && git add nubes.json modelo.json
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm datos
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" data
