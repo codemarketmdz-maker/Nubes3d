@@ -27,7 +27,7 @@ jobs:
         run: |
           if [ -n "$KS64" ]; then echo "$KS64" | base64 -d > ks.jks; export KS_FILE="$PWD/ks.jks"; fi
           cd src && gradle assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../Nubes3D.apk
-      - run: gh release create "v${GITHUB_RUN_NUMBER}" Nubes3D.apk --title "Nubes 3D ${GITHUB_RUN_NUMBER}"
+      - run: gh release create "v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" Nubes3D.apk --title "Nubes 3D ${GITHUB_RUN_NUMBER}"
         env: {GH_TOKEN: '${{ github.token }}'}
   goes:
     concurrency: {group: datos-goes}
