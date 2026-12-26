@@ -27,7 +27,7 @@ jobs:
         run: |
           if [ -n "$KS64" ]; then echo "$KS64" | base64 -d > ks.jks; export KS_FILE="$PWD/ks.jks"; fi
           cd src && gradle assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../Nubes3D.apk
-      - run: gh release create "v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" Nubes3D.apk --title "Nubes 3D ${GITHUB_RUN_NUMBER}"
+      - run: gh release create "v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" Nubes3D.apk --title "Nubes 3D ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
         env: {GH_TOKEN: '${{ github.token }}'}
   goes:
     concurrency: {group: datos-goes}
@@ -38,7 +38,7 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install numpy netCDF4 eccodes && unzip -o nubes3d.zip goes_nubes.py modelo.py && python goes_nubes.py && python modelo.py
       - run: |
-          mkdir out && cp nubes.json modelo.json out/ && cd out
-          git init -q -b data && git add nubes.json modelo.json
+          mkdir out && cp nubes.json modelo.json out/ && { [ ! -f vapor.json ] || cp vapor.json out/; } && cd out
+          git init -q -b data && git add .
           git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm datos
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" data
