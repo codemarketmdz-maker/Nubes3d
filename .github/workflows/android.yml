@@ -13,12 +13,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o nubes3d.zip -d src && sed -i "s#__REPO__#${GITHUB_REPOSITORY}#" src/app/src/main/assets/index.html
+      - run: unzip -o nubes3d.zip -d src && sed -i "s#__REPO__#${GITHUB_REPOSITORY}#" src/app/src/main/assets/index.html && sed -i "s#__PUB__#${{ vars.N3D_PUB }}#" src/app/src/main/assets/suscripcion.js
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.7'}
-      - run: cd src && gradle assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../Nubes3D.apk
+      - name: Compilar y firmar
+        env:
+          KS64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KS_KEYPASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS64" ]; then echo "$KS64" | base64 -d > ks.jks; export KS_FILE="$PWD/ks.jks"; fi
+          cd src && gradle assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../Nubes3D.apk
       - run: gh release create "v${GITHUB_RUN_NUMBER}" Nubes3D.apk --title "Nubes 3D ${GITHUB_RUN_NUMBER}"
         env: {GH_TOKEN: '${{ github.token }}'}
   goes:
