@@ -1,0 +1,70 @@
+name: PWA Nubes3D
+on:
+  push:
+    branches: [main]
+    paths: [nubes3d.zip, .github/workflows/pwa.yml]
+  workflow_dispatch:
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pwa}
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: '${{ steps.deploy.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Armar la web
+        env:
+          PUB: ${{ vars.N3D_PUB }}
+        run: |
+          unzip -oq nubes3d.zip -d src
+          mkdir -p web
+          cp src/app/src/main/assets/* web/
+          sed -i "s#__REPO__#${GITHUB_REPOSITORY}#g" web/index.html
+          sed -i "s#__PUB__#${PUB}#" web/suscripcion.js
+          ICONO=src/app/src/main/res/drawable-nodpi/icono.png
+          convert $ICONO -resize 192x192! web/icon-192.png
+          convert $ICONO -resize 512x512! web/icon-512.png
+          python3 - <<'PY'
+          import json, hashlib, pathlib
+          web = pathlib.Path('web')
+          icons = [{"src": f"icon-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"} for s in (192, 512)]
+          (web / 'manifest.webmanifest').write_text(json.dumps({
+              "name": "Nubes 3D", "short_name": "Nubes3D", "lang": "es-AR", "start_url": "./", "scope": "./",
+              "display": "standalone", "background_color": "#0c1b2a", "theme_color": "#0c1b2a", "icons": icons}))
+          head = ('<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0c1b2a">'
+                  '<link rel="apple-touch-icon" href="icon-192.png"><style>a[href="app://ajustes"]{display:none}</style>')
+          tail = """<script>
+          if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+          addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            document.getElementById('instalar')?.remove();
+            const b = document.createElement('button');
+            b.id = 'instalar'; b.textContent = '⬇ Instalar app';
+            b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:9;padding:12px 20px;border:0;border-radius:99px;background:#22d3ff;color:#08131f;font-weight:700';
+            b.onclick = () => { b.remove(); e.prompt(); };
+            document.body.append(b);
+          });
+          </script>"""
+          p = web / 'index.html'
+          h = p.read_text(encoding='utf-8')
+          h = h.replace('<head>', '<head>' + head, 1)
+          i = h.rfind('</body>')
+          h = h[:i] + tail + h[i:] if i >= 0 else h + tail
+          p.write_text(h, encoding='utf-8')
+          version = hashlib.sha1(b''.join(f.read_bytes() for f in sorted(web.iterdir()))).hexdigest()[:8]
+          (web / 'sw.js').write_text("""const C='n3d-VERSION';
+          self.addEventListener('install',e=>self.skipWaiting());
+          self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
+          self.addEventListener('fetch',e=>{
+            const u=new URL(e.request.url);
+            const propio=u.origin===location.origin||/(jsdelivr\\.net|fonts\\.googleapis\\.com|fonts\\.gstatic\\.com)$/.test(u.hostname);
+            if(e.request.method!=='GET'||!propio)return;
+            e.respondWith(fetch(e.request).then(r=>{if(r.ok){const copia=r.clone();caches.open(C).then(c=>c.put(e.request,copia))}return r})
+              .catch(()=>caches.match(e.request).then(r=>r||Response.error())));
+          });
+          """.replace('VERSION', version))
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: web}
+      - id: deploy
+        uses: actions/deploy-pages@v4
