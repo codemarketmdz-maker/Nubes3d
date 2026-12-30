@@ -22,8 +22,8 @@ jobs:
           sed -i "s#__REPO__#${GITHUB_REPOSITORY}#g" web/index.html
           sed -i "s#__PUB__#${PUB}#" web/suscripcion.js
           ICONO=src/app/src/main/res/drawable-nodpi/icono.png
-          convert $ICONO -resize 192x192! web/icon-192.png
-          convert $ICONO -resize 512x512! web/icon-512.png
+          pip install --quiet pillow
+          python3 -c "from PIL import Image; im = Image.open('$ICONO').convert('RGBA'); [im.resize((s, s), Image.LANCZOS).save(f'web/icon-{s}.png') for s in (192, 512)]"
           python3 - <<'PY'
           import json, hashlib, pathlib
           web = pathlib.Path('web')
