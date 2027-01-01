@@ -17,16 +17,22 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
-        with: {gradle-version: '8.7'}
+        with: {gradle-version: '8.11.1'}
       - name: Compilar y firmar
         env:
           KS64: ${{ secrets.KEYSTORE_BASE64 }}
           KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.KEY_ALIAS }}
           KS_KEYPASS: ${{ secrets.KEY_PASSWORD }}
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          ADMOB_BANNER_ID: ${{ vars.ADMOB_BANNER_ID }}
         run: |
-          if [ -n "$KS64" ]; then echo "$KS64" | base64 -d > ks.jks; export KS_FILE="$PWD/ks.jks"; fi
-          cd src && gradle assembleRelease && cp app/build/outputs/apk/release/app-release.apk ../Nubes3D.apk
+          if [ -n "$KS64" ]; then printf '%s' "$KS64" | tr -d ' \r\n' | base64 -d > ks.jks; export KS_FILE="$PWD/ks.jks"; else echo "::error::Faltan los secrets KEYSTORE_*: Play rechaza la clave de prueba"; exit 1; fi
+          cd src && gradle assembleDirectoRelease bundlePlayRelease
+          cp app/build/outputs/apk/directo/release/*.apk ../Nubes3D.apk
+          cp app/build/outputs/bundle/playRelease/*.aab ../Nubes3D-play.aab
+      - uses: actions/upload-artifact@v4
+        with: {name: Nubes3D-PlayConsole, path: Nubes3D-play.aab}
       - run: gh release create "v${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" Nubes3D.apk --title "Nubes 3D ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
         env: {GH_TOKEN: '${{ github.token }}'}
   goes:
